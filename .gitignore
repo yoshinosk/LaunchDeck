@@ -1,0 +1,66 @@
+# 依赖与包管理器缓存
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/cache/
+.yarn/unplugged/
+
+# 前端与 Tauri 构建产物
+dist/
+dist-ssr/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.tsbuildinfo
+
+# 本地可执行文件与安装包
+/*.exe
+/*.msi
+/*.msi.zip
+/*.nsis.zip
+
+# 本地备份、数据库与运行数据
+.backup/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.db3
+
+# 日志与临时文件
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.pid
+*.seed
+*.stackdump
+*~
+
+# 本地环境变量与密钥
+.env
+.env.*
+!.env.example
+
+# IDE / 编辑器用户配置
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+*.code-workspace
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# 本机工具链配置（通常包含绝对路径）
+.cargo/config.toml
+.cargo/config
+src-tauri/.cargo/config.toml
+src-tauri/.cargo/config
+
+# 操作系统生成文件
+.DS_Store
+Thumbs.db
+desktop.ini
