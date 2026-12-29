@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
   outline: none;
   background: var(--bg-elevated);
   color: var(--text);
-  font-size: 11px;
+  font-size: 13.5px;
   cursor: pointer;
   transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
 }
@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1;
   cursor: pointer;
 }

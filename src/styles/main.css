@@ -6,19 +6,17 @@
 
 html {
   height: 100%;
-  background: var(--bg);
+  background: transparent;
 }
 
 body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background:
-    radial-gradient(1100px 620px at 12% -12%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%),
-    radial-gradient(900px 520px at 100% -8%, rgba(251, 191, 36, 0.055), transparent 58%);
+  background: transparent;
   color: var(--text);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 15px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   user-select: none;
@@ -35,6 +33,7 @@ body::before {
   opacity: var(--app-bg-opacity, 0);
   pointer-events: none;
   content: "";
+  border-radius: inherit;
 }
 
 #app {
@@ -70,7 +69,7 @@ body.item-dragging * {
 }
 
 ::selection {
-  background: rgba(94, 234, 212, 0.26);
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 
 ::-webkit-scrollbar {
@@ -95,12 +94,12 @@ body.item-dragging * {
 ::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--scrollbar, rgba(255, 255, 255, 0.16));
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(94, 234, 212, 0.28);
+  background: color-mix(in srgb, var(--text-muted) 55%, transparent);
   background-clip: padding-box;
 }
 

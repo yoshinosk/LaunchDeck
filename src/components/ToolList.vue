@@ -58,7 +58,7 @@ function hoverTitle(item: Item): string {
       :items="items"
       :scroll-element="scrollElement"
       :columns="1"
-      :item-height="42"
+      :item-height="46"
       :row-gap="2"
       :column-gap="0"
       :overscan="6"
@@ -115,7 +115,7 @@ function hoverTitle(item: Item): string {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 42px;
+  height: 46px;
   min-width: 0;
   padding: 0 9px;
   border: 1px solid transparent;
@@ -193,7 +193,7 @@ function hoverTitle(item: Item): string {
   margin: 0;
   overflow: hidden;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 600;
   line-height: 1.25;
   text-overflow: ellipsis;
@@ -204,7 +204,7 @@ function hoverTitle(item: Item): string {
   margin: 1px 0 0;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 9.5px;
+  font-size: 12.5px;
   font-style: normal;
   line-height: 1.2;
   opacity: 1;

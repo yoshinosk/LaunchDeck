@@ -109,6 +109,7 @@ fn map_item(row: &Row<'_>) -> rusqlite::Result<Item> {
         ai_classified_at: row.get(28)?,
         ai_confidence: row.get(29)?,
         ai_category_id: row.get(30)?,
+        latest_version: row.get(31)?,
     })
 }
 
@@ -117,7 +118,7 @@ const ITEM_COLUMNS: &str =
      i.args, i.start_location, i.run_as_admin, i.icon, i.html_icon, i.remark, i.relative_path, \
      i.fixed_icon, i.open_count, i.last_open, i.sort_order, i.ext, i.size, i.modified_at, i.favorite, \
      i.keywords, i.company, i.product_name, i.file_version, i.aliases, i.origin_item_id, \
-     i.ai_classified_at, i.ai_confidence, i.ai_category_id";
+     i.ai_classified_at, i.ai_confidence, i.ai_category_id, i.latest_version";
 
 fn normalize_path(path: &str) -> String {
     let trimmed = path.trim().trim_end_matches(['\\', '/']);
@@ -975,7 +976,8 @@ impl Db {
                 origin_item_id INTEGER,
                 ai_classified_at INTEGER,
                 ai_confidence REAL,
-                ai_category_id INTEGER
+                ai_category_id INTEGER,
+                latest_version TEXT NOT NULL DEFAULT ''
             );
 
             CREATE TABLE IF NOT EXISTS ai_runs (
@@ -1065,6 +1067,21 @@ impl Db {
                 params![backup.to_string_lossy().to_string()],
             );
         }
+        if version_before == 7 {
+            // v8 为项目表增加 latest_version（winget 检测到的可更新版本）。
+            let file_name = path
+                .file_name()
+                .map(|value| value.to_string_lossy().to_string())
+                .unwrap_or_else(|| "library.db".to_string());
+            let backup = path.with_file_name(format!(
+                "{file_name}.backup-v8-{}.db",
+                crate::now_millis()
+            ));
+            let _ = conn.execute(
+                "VACUUM INTO ?1",
+                params![backup.to_string_lossy().to_string()],
+            );
+        }
         Self::migrate(&conn)?;
         // 图标补齐失败不应阻塞启动；下次打开会再次尝试。
         let _ = backfill_category_icons(&conn);
@@ -1138,6 +1155,10 @@ impl Db {
             (
                 "ai_category_id",
                 "ALTER TABLE items ADD COLUMN ai_category_id INTEGER",
+            ),
+            (
+                "latest_version",
+                "ALTER TABLE items ADD COLUMN latest_version TEXT NOT NULL DEFAULT ''",
             ),
         ] {
             if !item_columns.contains(column) {
@@ -1349,7 +1370,7 @@ impl Db {
                 [],
             );
         }
-        conn.pragma_update(None, "user_version", 7)?;
+        conn.pragma_update(None, "user_version", 8)?;
         Ok(())
     }
 
@@ -2645,6 +2666,7 @@ impl Db {
         } else {
             (0, 0)
         };
+        let same_target = item_type == old_item_type && target.eq_ignore_ascii_case(&old_target);
         conn.execute(
             "UPDATE items SET category_id = ?1, item_type = ?2, name = ?3, target = ?4,
                     args = ?5, start_location = ?6, run_as_admin = ?7, icon = ?8,
@@ -2677,6 +2699,14 @@ impl Db {
             ],
         )
         .map_err(map_err)?;
+        if !same_target {
+            // 目标或类型变了，旧的“可更新”标记不再可信，等下一次检测重新计算。
+            conn.execute(
+                "UPDATE items SET latest_version = '' WHERE id = ?1",
+                params![id],
+            )
+            .map_err(map_err)?;
+        }
         let origin_item_id: i64 = conn
             .query_row(
                 "SELECT MIN(id) FROM items WHERE item_type = ?1 AND LOWER(target) = LOWER(?2)",
@@ -3777,6 +3807,18 @@ impl Db {
         tools: &[ScannedTool],
         prune_missing: bool,
     ) -> Result<usize, String> {
+        self.apply_scan_details(source_id, scan_started, tools, prune_missing)
+            .map(|result| result.total)
+    }
+
+    /// 与 `apply_scan` 相同，同时统计本次扫描相对扫描前新增 / 清理 / 更新的项目数。
+    pub fn apply_scan_details(
+        &self,
+        source_id: i64,
+        scan_started: i64,
+        tools: &[ScannedTool],
+        prune_missing: bool,
+    ) -> Result<ScanApplyResult, String> {
         let mut conn = self.lock()?;
         let category_id: i64 = conn
             .query_row(
@@ -3798,6 +3840,36 @@ impl Db {
                 .flatten()
             })
             .ok_or_else(|| "扫描源没有关联分类".to_string())?;
+
+        // 扫描前快照：用于统计本次新增 / 更新 / 清理了多少项目，供每日维护汇报变动。
+        let before: HashMap<String, (String, i64, i64, String)> = {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT target, name, size, modified_at, file_version
+                     FROM items WHERE source_id = ?1",
+                )
+                .map_err(map_err)?;
+            let rows = stmt
+                .query_map(params![source_id], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, i64>(3)?,
+                        row.get::<_, String>(4)?,
+                    ))
+                })
+                .map_err(map_err)?;
+            let mut snapshot = HashMap::new();
+            for row in rows {
+                let (target, name, size, modified_at, file_version) = row.map_err(map_err)?;
+                snapshot.insert(
+                    target.to_lowercase(),
+                    (name, size, modified_at, file_version),
+                );
+            }
+            snapshot
+        };
 
         let transaction = conn.transaction().map_err(map_err)?;
         {
@@ -3906,7 +3978,42 @@ impl Db {
                 |row| row.get(0),
             )
             .map_err(map_err)?;
-        Ok(count as usize)
+
+        let mut added = 0usize;
+        let mut updated = 0usize;
+        let mut seen: HashSet<String> = HashSet::new();
+        for tool in tools {
+            let key = tool.path.to_lowercase();
+            if !seen.insert(key.clone()) {
+                continue;
+            }
+            match before.get(&key) {
+                None => added += 1,
+                Some((name, size, modified_at, file_version)) => {
+                    if *name != tool.name
+                        || *size != tool.size
+                        || *modified_at != tool.modified_at
+                        || *file_version != tool.file_version
+                    {
+                        updated += 1;
+                    }
+                }
+            }
+        }
+        let removed = if prune_missing {
+            before
+                .keys()
+                .filter(|key| !seen.contains(key.as_str()))
+                .count()
+        } else {
+            0
+        };
+        Ok(ScanApplyResult {
+            total: count as usize,
+            added,
+            removed,
+            updated,
+        })
     }
 
     pub fn import_start_menu(&self, groups: &[crate::scanner::StartMenuGroup]) -> Result<usize, String> {
@@ -4103,6 +4210,76 @@ impl Db {
             params![value],
         )
         .map_err(map_err)?;
+        Ok(())
+    }
+
+    /// 读取 settings 表里的附加元数据（与 app 设置 JSON 分开存放）。
+    pub fn get_meta(&self, key: &str) -> Result<Option<String>, String> {
+        let conn = self.lock()?;
+        conn.query_row(
+            "SELECT value FROM settings WHERE key = ?1",
+            params![key],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(map_err)
+    }
+
+    pub fn set_meta(&self, key: &str, value: &str) -> Result<(), String> {
+        let conn = self.lock()?;
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )
+        .map_err(map_err)?;
+        Ok(())
+    }
+
+    /// 应用更新检测的候选：分类内所有指向可执行文件的项目（目标、显示名、本地版本）。
+    pub fn list_update_candidates(&self) -> Result<Vec<(String, String, String)>, String> {
+        let conn = self.lock()?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT DISTINCT target, name, file_version FROM items
+                 WHERE item_type = ?1 AND target != ''",
+            )
+            .map_err(map_err)?;
+        let rows = stmt
+            .query_map(params![ITEM_FILE], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })
+            .map_err(map_err)?;
+        let mut result = Vec::new();
+        for row in rows {
+            result.push(row.map_err(map_err)?);
+        }
+        Ok(result)
+    }
+
+    /// 写入本次更新检测结果：先清空旧标记，再按目标路径回填该程序的全部分类副本。
+    pub fn apply_update_results(&self, updates: &[(String, String)]) -> Result<(), String> {
+        let mut conn = self.lock()?;
+        let transaction = conn.transaction().map_err(map_err)?;
+        transaction
+            .execute("UPDATE items SET latest_version = '' WHERE latest_version != ''", [])
+            .map_err(map_err)?;
+        {
+            let mut stmt = transaction
+                .prepare(
+                    "UPDATE items SET latest_version = ?1
+                     WHERE item_type = ?2 AND target = ?3 COLLATE NOCASE",
+                )
+                .map_err(map_err)?;
+            for (target, version) in updates {
+                stmt.execute(params![version, ITEM_FILE, target]).map_err(map_err)?;
+            }
+        }
+        transaction.commit().map_err(map_err)?;
         Ok(())
     }
 
@@ -4756,6 +4933,48 @@ mod tests {
     }
 
     #[test]
+    fn update_results_mark_items_case_insensitively_and_clear_stale_marks() {
+        let path = std::env::temp_dir().join(format!(
+            "launchdeck-update-test-{}.db",
+            crate::now_millis()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let db = Db::open(&path).expect("open db");
+        let category = db
+            .list_categories()
+            .expect("categories")
+            .into_iter()
+            .find(|entry| entry.category_type == CATEGORY_NORMAL)
+            .expect("normal category")
+            .id;
+        let target = "D:\\FakeApps\\Demo\\demo.exe".to_string();
+        let item = db
+            .add_item(ItemInput {
+                category_id: category,
+                item_type: Some(ITEM_FILE),
+                name: "Demo".to_string(),
+                target: target.clone(),
+                ..Default::default()
+            })
+            .expect("add item");
+        assert_eq!(item.latest_version, "");
+        db.apply_update_results(&[(target.to_uppercase(), "2.0.0".to_string())])
+            .expect("apply updates");
+        let updated = db.get_item(item.id).expect("get item");
+        assert_eq!(updated.latest_version, "2.0.0");
+        assert_eq!(
+            db.list_update_candidates().expect("candidates").len(),
+            1
+        );
+        // 下一轮没有任何可用更新时，旧标记应被清空。
+        db.apply_update_results(&[]).expect("clear updates");
+        let cleared = db.get_item(item.id).expect("get item");
+        assert_eq!(cleared.latest_version, "");
+        drop(db);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
     fn batch_move_moves_items_and_rejects_aggregate() {
         let path = std::env::temp_dir().join(format!(
             "launchdeck-batch-move-test-{}.db",
@@ -5004,6 +5223,80 @@ mod tests {
         db.apply_scan(source_id, 300, &[], true)
             .expect("complete empty scan");
         assert!(db.list_items(filter()).expect("items after complete").is_empty());
+        drop(db);
+        let _ = std::fs::remove_file(&db_path);
+        let _ = std::fs::remove_dir_all(&scan_dir);
+    }
+
+    #[test]
+    fn scan_details_report_added_updated_and_removed() {
+        let db_path = std::env::temp_dir().join(format!(
+            "launchdeck-scan-details-test-{}.db",
+            crate::now_millis()
+        ));
+        let scan_dir = std::env::temp_dir().join(format!(
+            "launchdeck-scan-details-dir-{}",
+            crate::now_millis()
+        ));
+        let _ = std::fs::remove_file(&db_path);
+        let _ = std::fs::remove_dir_all(&scan_dir);
+        std::fs::create_dir_all(&scan_dir).expect("create scan dir");
+        let db = Db::open(&db_path).expect("open db");
+        let category = db
+            .create_category(CategoryInput {
+                name: "变动检测分类".to_string(),
+                category_type: Some(CATEGORY_FOLDER),
+                data: Some(CategoryData {
+                    associate_folder_path: Some(scan_dir.to_string_lossy().to_string()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+            .expect("create folder category");
+        let source_id = db
+            .list_sources()
+            .expect("sources")
+            .into_iter()
+            .find(|source| source.category_id == Some(category.id))
+            .expect("folder source")
+            .id;
+        let make_tool = |name: &str, size: i64| ScannedTool {
+            path: scan_dir.join(format!("{name}.exe")).to_string_lossy().to_string(),
+            name: name.to_string(),
+            ext: "exe".to_string(),
+            item_type: ITEM_FILE,
+            size,
+            modified_at: 1000,
+            keywords: String::new(),
+            company: String::new(),
+            product_name: String::new(),
+            file_version: String::new(),
+            args: String::new(),
+            start_location: String::new(),
+        };
+        let first = db
+            .apply_scan_details(source_id, 100, &[make_tool("alpha", 10), make_tool("beta", 20)], true)
+            .expect("initial scan");
+        assert_eq!((first.total, first.added, first.updated, first.removed), (2, 2, 0, 0));
+        // 没有变化时各项变动都应为 0。
+        let same = db
+            .apply_scan_details(source_id, 200, &[make_tool("alpha", 10), make_tool("beta", 20)], true)
+            .expect("unchanged scan");
+        assert_eq!((same.total, same.added, same.updated, same.removed), (2, 0, 0, 0));
+        // alpha 大小变化算更新，beta 消失算移除，gamma 新出现算新增。
+        let changed = db
+            .apply_scan_details(source_id, 300, &[make_tool("alpha", 99), make_tool("gamma", 5)], true)
+            .expect("changed scan");
+        assert_eq!(changed.total, 2);
+        assert_eq!(changed.added, 1);
+        assert_eq!(changed.updated, 1);
+        assert_eq!(changed.removed, 1);
+        // 非完整扫描不清理旧项，也不统计移除。
+        let partial = db
+            .apply_scan_details(source_id, 400, &[make_tool("alpha", 99)], false)
+            .expect("partial scan");
+        assert_eq!(partial.removed, 0);
+        assert_eq!(partial.total, 2);
         drop(db);
         let _ = std::fs::remove_file(&db_path);
         let _ = std::fs::remove_dir_all(&scan_dir);

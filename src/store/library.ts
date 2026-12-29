@@ -17,6 +17,7 @@ import type {
   Item,
   ItemFilter,
   ItemInput,
+  MaintenanceState,
   Source,
 } from "@/api/types";
 import { applyTheme } from "@/theme";
@@ -32,7 +33,7 @@ const initialView: ViewMode =
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "dark",
-  accent: "#5eead4",
+  accent: "#0a84ff",
   backgroundImage: null,
   backgroundOpacity: 0.22,
   rounded: true,
@@ -55,6 +56,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mainShortcut: "",
   checkInvalid: true,
   recordOpenCount: true,
+  autoMaintenance: true,
   updateUrl: null,
   aiEnabled: false,
   aiBaseUrl: "",
@@ -165,6 +167,8 @@ export const state = reactive({
   },
   totalToolCount: 0,
   invalidCount: 0,
+  maintenance: null as MaintenanceState | null,
+  maintenanceRunning: false,
   confirm: {
     visible: false,
     title: "",
@@ -244,12 +248,40 @@ async function refreshAiUndoState() {
   }
 }
 
+async function refreshMaintenance() {
+  if (!isTauri) return;
+  try {
+    state.maintenance = await api.getMaintenanceState();
+  } catch {
+    // 维护状态读取失败不打断主流程，设置页会显示“尚未检测”。
+  }
+}
+
+async function runMaintenanceNow() {
+  if (!isTauri || state.maintenanceRunning) return;
+  state.maintenanceRunning = true;
+  try {
+    const result = await api.runMaintenanceNow();
+    state.maintenance = result;
+  } catch (error) {
+    pushToast(String(error), "error");
+  } finally {
+    state.maintenanceRunning = false;
+  }
+}
+
 async function refreshAll() {
   if (!isTauri) {
     state.loading = false;
     return;
   }
-  await Promise.all([refreshSources(), refreshCategories(), loadItems(), refreshAiUndoState()]);
+  await Promise.all([
+    refreshSources(),
+    refreshCategories(),
+    loadItems(),
+    refreshAiUndoState(),
+    refreshMaintenance(),
+  ]);
   state.loading = false;
 }
 
@@ -1448,6 +1480,30 @@ function onLibraryDirty(sourceId: number) {
   );
 }
 
+function onMaintenanceFinished(payload: MaintenanceState) {
+  state.maintenance = payload;
+  const parts: string[] = [];
+  if (payload.cleanedInvalid > 0) parts.push(`清理 ${payload.cleanedInvalid} 个失效项目`);
+  if (payload.itemsAdded > 0 || payload.itemsRemoved > 0 || payload.itemsUpdated > 0) {
+    const changes: string[] = [];
+    if (payload.itemsAdded > 0) changes.push(`新增 ${payload.itemsAdded}`);
+    if (payload.itemsUpdated > 0) changes.push(`更新 ${payload.itemsUpdated}`);
+    if (payload.itemsRemoved > 0) changes.push(`移除 ${payload.itemsRemoved}`);
+    parts.push(`分类变动同步：${changes.join("、")} 项`);
+  } else if (payload.syncedSources.length > 0) {
+    parts.push("已安装程序和分类内容无变动");
+  }
+  if (!payload.updateCheckOk) {
+    parts.push("分类内应用版本检测失败");
+  } else if (payload.updatesAvailable > 0) {
+    parts.push(`发现 ${payload.updatesAvailable} 个应用有新版可用`);
+  }
+  pushToast(`每日维护：${parts.join("，")}`, payload.lastError ? "error" : "info");
+  // 维护可能新增 / 移除了项目、清理了失效项、回填了 latest_version，刷新对应视图。
+  scheduleRefresh();
+  refreshInvalidCount();
+}
+
 async function bindEvents() {
   const unlisteners = await Promise.all([
     api.onLibraryChanged(scheduleRefresh),
@@ -1459,6 +1515,7 @@ async function bindEvents() {
     api.onCategoryShortcut(activateCategory),
     api.onAiClassifyProgress(onAiClassifyProgress),
     api.onAiRemarkProgress(onAiRemarkProgress),
+    api.onMaintenanceFinished(onMaintenanceFinished),
   ]);
   return () => unlisteners.forEach((unlisten) => unlisten());
 }
@@ -1594,6 +1651,8 @@ export const library = {
   askBatchDelete,
   refreshInvalidCount,
   cleanupInvalidItems,
+  refreshMaintenance,
+  runMaintenanceNow,
   launchItem,
   revealItem,
   toggleFavorite,

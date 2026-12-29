@@ -325,7 +325,7 @@ h2 {
 .dialog-head p {
   margin: 5px 0 0;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13.5px;
   line-height: 1.6;
 }
 
@@ -369,7 +369,7 @@ h2 {
 
 .field > span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
@@ -383,7 +383,7 @@ h2 {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
 }
 
 .field input:focus,
@@ -399,7 +399,7 @@ h2 {
 
 .hint {
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -450,14 +450,14 @@ h2 {
 }
 
 .type-copy b {
-  font-size: 11.5px;
+  font-size: 13.5px;
   font-weight: 650;
   color: var(--text);
 }
 
 .type-copy small {
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: 12.5px;
   line-height: 1.45;
 }
 
@@ -482,7 +482,7 @@ h2 {
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 
@@ -527,7 +527,7 @@ h2 {
   align-items: center;
   gap: 7px;
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 
@@ -549,7 +549,7 @@ h2 {
   padding: 0 16px;
   border-radius: 9px;
   font: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
 }

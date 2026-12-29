@@ -87,23 +87,23 @@ function toggle(event: MouseEvent) {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
+  min-height: 32px;
   padding-right: 7px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 7px;
   color: var(--text-muted);
   cursor: pointer;
-  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background 130ms ease, color 130ms ease;
 }
 
 .category-row:hover {
-  background: var(--surface-hover);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text);
 }
 
 .category-row.active {
-  border-color: var(--accent-line);
-  background: linear-gradient(90deg, var(--accent-soft), transparent);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
   color: var(--text);
 }
 
@@ -140,7 +140,7 @@ function toggle(event: MouseEvent) {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1;
   overflow: hidden;
   border-radius: 5px;
@@ -156,13 +156,13 @@ function toggle(event: MouseEvent) {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .category-row.active .category-name {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .fixed-dot {
@@ -175,11 +175,11 @@ function toggle(event: MouseEvent) {
 
 .category-count {
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
 .category-row.active .category-count {
-  color: var(--accent);
+  color: var(--text-muted);
 }
 </style>

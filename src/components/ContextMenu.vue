@@ -177,7 +177,7 @@ async function moveTo(categoryId: number) {
   display: block;
   overflow: hidden;
   color: var(--text);
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -188,7 +188,7 @@ async function moveTo(categoryId: number) {
   overflow: hidden;
   margin-top: 2px;
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -203,7 +203,7 @@ async function moveTo(categoryId: number) {
   margin-top: 5px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -219,7 +219,7 @@ async function moveTo(categoryId: number) {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   text-align: left;
   cursor: pointer;
 }
@@ -279,7 +279,7 @@ async function moveTo(categoryId: number) {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
   text-align: left;
   cursor: pointer;
 }
@@ -314,7 +314,7 @@ async function moveTo(categoryId: number) {
 
 .submenu-count {
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: 12.5px;
 }
 
 @keyframes menu-in {

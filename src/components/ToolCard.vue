@@ -193,7 +193,7 @@ function onContextMenu(event: MouseEvent) {
   margin: 0;
   overflow: hidden;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.25;
@@ -206,7 +206,7 @@ function onContextMenu(event: MouseEvent) {
   margin: 1px 0 0;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 9.5px;
+  font-size: 12.5px;
   font-style: normal;
   line-height: 1.2;
   opacity: 1;

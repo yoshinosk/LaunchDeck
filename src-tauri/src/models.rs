@@ -116,6 +116,8 @@ pub struct Item {
     pub company: String,
     pub product_name: String,
     pub file_version: String,
+    /// winget 检测到的新版本号；为空表示当前没有可用更新。
+    pub latest_version: String,
     /// 同一程序所有分类副本共享的规范记录 id；旧数据迁移后等于自身 id。
     pub origin_item_id: Option<i64>,
     /// 最近一次由 AI 归类的时间（毫秒），用于增量分类。
@@ -208,6 +210,8 @@ pub struct AppSettings {
     pub main_shortcut: String,
     pub check_invalid: bool,
     pub record_open_count: bool,
+    /// 每天自动清理失效项目并检测分类内应用的可用更新。
+    pub auto_maintenance: bool,
     pub update_url: Option<String>,
     pub ai_enabled: bool,
     pub ai_base_url: String,
@@ -264,6 +268,7 @@ impl Default for AppSettings {
             main_shortcut: String::new(),
             check_invalid: true,
             record_open_count: true,
+            auto_maintenance: true,
             update_url: None,
             ai_enabled: false,
             ai_base_url: String::new(),
@@ -453,4 +458,61 @@ pub struct CategoryClearResult {
     pub categories: usize,
     pub items: usize,
     pub sources: usize,
+}
+
+/// 单个应用的可用更新信息（来自 winget upgrade）。
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppUpdateInfo {
+    pub name: String,
+    pub target: String,
+    pub winget_id: String,
+    pub current_version: String,
+    pub latest_version: String,
+}
+
+/// 一次扫描应用后相对扫描前快照的变化统计。
+#[derive(Debug, Clone, Default)]
+pub struct ScanApplyResult {
+    /// 扫描后该来源在库中的项目总数
+    pub total: usize,
+    /// 新增的项目数
+    pub added: usize,
+    /// 被清理的项目数（仅在完整扫描时统计）
+    pub removed: usize,
+    /// 元数据（名称、大小、修改时间、版本）发生变化的项目数
+    pub updated: usize,
+}
+
+/// 单个扫描源（已安装程序 / 关联文件夹）在每日维护中的变动同步结果。
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SourceSyncInfo {
+    pub source_id: i64,
+    pub name: String,
+    pub path: String,
+    pub added: i64,
+    pub removed: i64,
+    pub updated: i64,
+    pub total: i64,
+    pub error: String,
+    pub skipped: bool,
+}
+
+/// 每日维护（清理失效项 + 同步已安装程序/文件夹变动 + winget 检测应用更新）的结果快照，
+/// 持久化在 settings 表的 maintenance 键中。
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MaintenanceState {
+    pub last_run_at: i64,
+    pub cleaned_invalid: i64,
+    pub updates_available: i64,
+    pub update_check_ok: bool,
+    pub last_error: String,
+    pub updates: Vec<AppUpdateInfo>,
+    pub synced_sources: Vec<SourceSyncInfo>,
+    pub items_added: i64,
+    pub items_removed: i64,
+    pub items_updated: i64,
+    pub running: bool,
 }

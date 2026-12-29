@@ -121,9 +121,26 @@ watch(
       availableModels.value = [];
       aiProvider.value = providerForUrl(draft.value.aiBaseUrl);
       void library.refreshInvalidCount();
+      void library.refreshMaintenance();
     }
   },
 );
+
+const maintenance = computed(() => state.maintenance);
+const maintenanceUpdates = computed(() => maintenance.value?.updates ?? []);
+const maintenanceSyncSources = computed(() => maintenance.value?.syncedSources ?? []);
+const maintenanceTime = computed(() => {
+  const timestamp = maintenance.value?.lastRunAt ?? 0;
+  if (!timestamp) return "尚未执行";
+  const date = new Date(timestamp);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+});
+
+async function runMaintenance() {
+  await library.runMaintenanceNow();
+  void library.refreshInvalidCount();
+}
 
 const themes = [
   { id: "dark", label: "深空", swatch: "#080a0e", accent: "#5eead4" },
@@ -411,6 +428,88 @@ function removeDuplicates(group: DuplicateGroup) {
               </label>
             </div>
             <p class="hint">点击输入框后直接按下组合键即可录制（支持 Alt+Space 等系统组合键）；Esc 取消，Backspace / Delete 清空。保存后生效，若组合键被其他软件占用，保存时会提示注册失败。</p>
+          </section>
+
+          <section class="setting-section">
+            <div class="section-head">
+              <span class="section-icon"><Icon name="refresh" :size="15" /></span>
+              <div>
+                <h3>自动维护</h3>
+                <p>每天清理失效项目、同步已安装程序与关联文件夹的变动，并检测分类内应用是否有可用更新。</p>
+              </div>
+            </div>
+
+            <div class="switch-grid">
+              <label class="switch">
+                <input v-model="draft.autoMaintenance" type="checkbox" />
+                每日自动清理、同步分类并检测更新
+              </label>
+            </div>
+
+            <div class="maintenance-panel">
+              <div class="maintenance-line">
+                <span>上次维护：{{ maintenanceTime }}</span>
+                <span v-if="maintenance?.lastRunAt">
+                  清理 {{ maintenance.cleanedInvalid }} 个失效项 ·
+                  分类新增 {{ maintenance.itemsAdded }} / 更新 {{ maintenance.itemsUpdated }} / 移除 {{ maintenance.itemsRemoved }} ·
+                  {{ maintenance.updateCheckOk ? `${maintenance.updatesAvailable} 个应用有新版` : "版本检测失败" }}
+                </span>
+              </div>
+              <p v-if="maintenance?.lastRunAt && maintenance.lastError" class="maintenance-error">
+                {{ maintenance.lastError }}
+              </p>
+              <div class="data-actions maintenance-actions">
+                <button
+                  type="button"
+                  :disabled="state.maintenanceRunning"
+                  @click="runMaintenance"
+                >
+                  <Icon name="refresh" :size="15" />
+                  {{ state.maintenanceRunning ? "正在维护…" : "立即维护" }}
+                </button>
+              </div>
+              <div v-if="maintenanceSyncSources.length > 0" class="update-list">
+                <div class="update-head">分类内容变动同步</div>
+                <ul>
+                  <li
+                    v-for="source in maintenanceSyncSources"
+                    :key="source.sourceId"
+                    :title="source.path"
+                  >
+                    <span class="update-name">{{ source.name }}</span>
+                    <span v-if="source.error" class="update-version">同步失败：{{ source.error }}</span>
+                    <span v-else-if="source.skipped" class="update-version">正在扫描，本次跳过</span>
+                    <span v-else-if="source.added || source.updated || source.removed" class="update-version">
+                      新增 {{ source.added }} · 更新 {{ source.updated }} · 移除 {{ source.removed }}（共 {{ source.total }} 项）
+                    </span>
+                    <span v-else class="update-version">无变动（共 {{ source.total }} 项）</span>
+                  </li>
+                </ul>
+              </div>
+              <div v-if="maintenanceUpdates.length > 0" class="update-list">
+                <div class="update-head">
+                  发现 {{ maintenanceUpdates.length }} 个应用有可用更新
+                </div>
+                <ul>
+                  <li
+                    v-for="update in maintenanceUpdates"
+                    :key="update.target"
+                    :title="`${update.wingetId}\n${update.target}`"
+                  >
+                    <span class="update-name">{{ update.name }}</span>
+                    <span class="update-version">
+                      {{ update.currentVersion || "未知版本" }} → {{ update.latestVersion }}
+                    </span>
+                  </li>
+                </ul>
+              </div>
+              <p v-else-if="maintenance?.lastRunAt && maintenance.updateCheckOk" class="hint">
+                分类内的应用均为最新版本。
+              </p>
+            </div>
+            <p class="hint">
+              维护任务每天最多自动执行一次，也可以在任意时间点「立即维护」。同步会重新扫描「已安装程序」（新装的应用会补进来、卸载的会移除）和关联文件夹（文件新增、变化或删除会更新到对应分类）；版本检测依赖系统的 winget（应用安装程序），只提示有可用新版本的应用，不会自动升级它们；清理失效项只处理手动添加且目标路径已不存在的项目。
+            </p>
           </section>
 
           <section class="setting-section">
@@ -752,7 +851,7 @@ h2 {
 .hint {
   margin: 5px 0 0;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -814,7 +913,7 @@ h2 {
 
 h3 {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 650;
   color: var(--text);
 }
@@ -822,7 +921,7 @@ h3 {
 .section-head p {
   margin: 2px 0 0;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .theme-row {
@@ -843,7 +942,7 @@ h3 {
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 
@@ -886,14 +985,14 @@ h3 {
 
 .field > span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
 .ai-provider-hint {
   margin: -2px 0 10px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -913,7 +1012,7 @@ h3 {
   background: var(--bg-elevated);
   color: var(--text);
   font: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
 }
 
 .field select {
@@ -976,7 +1075,7 @@ h3 {
   background: var(--bg-elevated);
   color: var(--text-muted);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -1002,7 +1101,7 @@ h3 {
   background: var(--bg-elevated);
   color: var(--text-muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 
@@ -1028,7 +1127,7 @@ h3 {
   align-items: center;
   gap: 7px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 
@@ -1037,8 +1136,8 @@ h3 {
 }
 
 .data-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 7px;
 }
 
@@ -1048,18 +1147,20 @@ h3 {
 }
 
 .data-actions button {
-  display: flex;
+  display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-height: 36px;
-  padding: 0 8px;
+  padding: 0 11px;
   border: 1px solid var(--border);
   border-radius: 9px;
   background: var(--bg-elevated);
   color: var(--text-muted);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1067,6 +1168,85 @@ h3 {
   color: var(--accent);
   border-color: var(--accent-line);
   background: var(--accent-soft);
+}
+
+.maintenance-panel {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+}
+
+.maintenance-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 14px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.maintenance-error {
+  margin: 8px 0 0;
+  color: #fca5a5;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.maintenance-actions {
+  margin-top: 10px;
+  grid-template-columns: minmax(160px, 240px);
+}
+
+.update-list {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.update-head {
+  margin-bottom: 6px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.update-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 190px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.update-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 13px;
+}
+
+.update-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.update-version {
+  flex-shrink: 0;
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .duplicate-panel {
@@ -1080,7 +1260,7 @@ h3 {
 .duplicate-head {
   margin-bottom: 8px;
   color: var(--text);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 650;
 }
 
@@ -1102,7 +1282,7 @@ h3 {
 
 .duplicate-title strong {
   color: var(--text);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 650;
 }
 
@@ -1111,7 +1291,7 @@ h3 {
   min-width: 0;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1125,7 +1305,7 @@ h3 {
   background: var(--accent-soft);
   color: var(--accent);
   font: inherit;
-  font-size: 10px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -1141,7 +1321,7 @@ h3 {
   gap: 8px;
   min-height: 24px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .duplicate-list li.keep {
@@ -1159,7 +1339,7 @@ h3 {
   border-radius: 4px;
   background: color-mix(in srgb, var(--text-muted) 12%, transparent);
   text-align: center;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .duplicate-list li.keep .dup-tag {
@@ -1203,7 +1383,7 @@ h3 {
   padding: 0 16px;
   border-radius: 9px;
   font: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
 }

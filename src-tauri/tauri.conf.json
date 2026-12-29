@@ -22,7 +22,10 @@
         "decorations": false,
         "resizable": true,
         "shadow": true,
-        "transparent": false,
+        "transparent": true,
+        "windowEffects": {
+          "effects": ["acrylic"]
+        },
         "visible": false,
         "theme": "Dark"
       },
@@ -42,7 +45,10 @@
         "visible": false,
         "focus": true,
         "shadow": true,
-        "transparent": false,
+        "transparent": true,
+        "windowEffects": {
+          "effects": ["acrylic"]
+        },
         "theme": "Dark"
       }
     ],

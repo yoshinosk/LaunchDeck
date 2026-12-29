@@ -187,7 +187,7 @@ function aiRemark() {
   display: block;
   overflow: hidden;
   color: var(--text);
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -197,7 +197,7 @@ function aiRemark() {
   display: block;
   margin-top: 2px;
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: 12.5px;
 }
 
 .menu-item {
@@ -212,7 +212,7 @@ function aiRemark() {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   text-align: left;
   cursor: pointer;
 }

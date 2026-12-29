@@ -112,63 +112,61 @@ const roots = computed(() =>
   flex-direction: column;
   min-height: 0;
   border-right: 1px solid var(--border);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 32%),
-    color-mix(in srgb, var(--bg) 82%, transparent);
+  background: var(--sidebar-glass);
 }
 
 .sidebar-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 14px 12px;
+  padding: 10px 10px 12px;
 }
 
 .nav-group + .nav-group {
-  margin-top: 22px;
+  margin-top: 18px;
 }
 
 .group-label {
-  margin: 0 0 8px 10px;
+  margin: 0 0 6px 10px;
   color: var(--text-dim);
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
-  height: 40px;
-  padding: 0 10px;
+  height: 34px;
+  padding: 0 9px;
   border: 1px solid transparent;
-  border-radius: 11px;
+  border-radius: 7px;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: 14.5px;
   text-align: left;
   cursor: pointer;
-  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+  transition: background 130ms ease, color 130ms ease;
 }
 
 .nav-item:hover {
-  background: var(--surface-hover);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text);
 }
 
 .nav-item.active {
-  border-color: var(--accent-line);
-  background: linear-gradient(90deg, var(--accent-soft), transparent);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
   color: var(--text);
+  font-weight: 500;
 }
 
 .nav-icon {
   color: var(--text-dim);
-  transition: color 150ms ease;
+  transition: color 130ms ease;
 }
 
 .nav-item.active .nav-icon {
@@ -180,19 +178,19 @@ const roots = computed(() =>
 }
 
 .nav-count {
-  min-width: 26px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
+  min-width: 22px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: transparent;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
-  text-align: center;
+  text-align: right;
 }
 
 .nav-item.active .nav-count {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: transparent;
+  color: var(--text-muted);
 }
 
 .categories-group {
@@ -222,18 +220,17 @@ const roots = computed(() =>
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--text-muted);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
   cursor: pointer;
-  transition: all 150ms ease;
+  transition: all 130ms ease;
 }
 
 .mini-add:hover {
-  border-color: var(--accent-line);
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 
 .mini-add.spinning :deep(.icon) {
@@ -249,7 +246,7 @@ const roots = computed(() =>
 .source-empty {
   margin: 4px 10px 10px;
   color: var(--text-dim);
-  font-size: 11.5px;
+  font-size: 13.5px;
   line-height: 1.6;
 }
 
@@ -259,21 +256,20 @@ const roots = computed(() =>
   justify-content: center;
   gap: 7px;
   width: 100%;
-  height: 36px;
-  margin-top: 8px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 10px;
+  height: 32px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 7px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-dim);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 13.5px;
   cursor: pointer;
-  transition: all 150ms ease;
+  transition: all 130ms ease;
 }
 
 .add-category:hover {
-  border-color: var(--accent-line);
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 </style>

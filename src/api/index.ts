@@ -23,6 +23,7 @@ import type {
   Item,
   ItemFilter,
   ItemInput,
+  MaintenanceState,
   ScanFailed,
   ScanFinished,
   ScanProgress,
@@ -93,6 +94,8 @@ export const api = {
   getSettings: () => invoke<AppSettings>("get_settings"),
   saveSettings: (settings: AppSettings) =>
     invoke<SettingsSaveResult>("save_settings", { settings }),
+  getMaintenanceState: () => invoke<MaintenanceState>("get_maintenance_state"),
+  runMaintenanceNow: () => invoke<MaintenanceState>("run_maintenance_now"),
   setShortcutCapture: (active: boolean) =>
     invoke<void>("set_shortcut_capture", { active }),
   exportData: () => invoke<string | null>("export_data"),
@@ -141,4 +144,6 @@ export const api = {
     listen<AiClassifyProgress>("ai-classify-progress", (event) => callback(event.payload)),
   onAiRemarkProgress: (callback: (payload: AiRemarkProgress) => void) =>
     listen<AiRemarkProgress>("ai-remark-progress", (event) => callback(event.payload)),
+  onMaintenanceFinished: (callback: (payload: MaintenanceState) => void) =>
+    listen<MaintenanceState>("maintenance-finished", (event) => callback(event.payload)),
 };

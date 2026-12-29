@@ -87,8 +87,9 @@ const aiRemarkLabel = computed(() => {
 const gridColumns = computed(
   () => currentData.value.itemColumns ?? state.settings.gridColumns ?? 0,
 );
-const minCardWidth = computed(() => Math.max(112, iconSize.value + 58));
-const gridItemHeight = computed(() => Math.max(98, iconSize.value + 44));
+const minCardWidth = computed(() => Math.max(124, iconSize.value + 64));
+const gridItemHeight = computed(() => Math.max(108, iconSize.value + 54));
+const updateCount = computed(() => state.maintenance?.updatesAvailable ?? 0);
 
 function categoryTypeLabel(type: number): string {
   if (type === 1) return "关联文件夹";
@@ -493,6 +494,16 @@ onBeforeUnmount(() => {
               {{ scanningLabel }} · 已发现 {{ scanningFound }} 个可执行文件
             </span>
           </span>
+          <button
+            v-if="updateCount > 0"
+            class="status-update"
+            type="button"
+            title="查看可更新应用"
+            @click="state.settingsVisible = true"
+          >
+            <span class="dot">·</span>
+            {{ updateCount }} 个应用可更新
+          </button>
         </footer>
       </main>
     </div>
@@ -513,14 +524,25 @@ onBeforeUnmount(() => {
 <style scoped>
 .app-shell {
   display: grid;
-  grid-template-rows: 48px minmax(0, 1fr);
+  grid-template-rows: 44px minmax(0, 1fr);
   height: 100vh;
   overflow: hidden;
+  border: 1px solid var(--window-border);
+  border-radius: 12px;
+  background:
+    radial-gradient(900px 520px at 12% -12%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 62%),
+    var(--window-glass);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+:global(html[data-maximized="true"]) .app-shell {
+  border-color: transparent;
+  border-radius: 0;
 }
 
 .app-body {
   display: grid;
-  grid-template-columns: 258px minmax(0, 1fr);
+  grid-template-columns: 248px minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -529,6 +551,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  background: color-mix(in srgb, var(--bg) 8%, transparent);
 }
 
 .toolbar {
@@ -553,7 +576,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -578,7 +601,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   overflow: hidden;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -588,19 +611,18 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   width: min(278px, 25vw);
-  height: 34px;
+  height: 32px;
   padding: 0 9px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text-dim);
-  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+  transition: border-color 160ms ease, background 160ms ease;
 }
 
 .search:focus-within {
   border-color: var(--accent-line);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
 .search input {
@@ -611,7 +633,7 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 13.5px;
 }
 
 .search input::placeholder {
@@ -624,7 +646,7 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   color: var(--text-dim);
   font-family: inherit;
-  font-size: 9px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -658,22 +680,21 @@ onBeforeUnmount(() => {
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 160ms ease;
+  transition: all 140ms ease;
 }
 
 .icon-btn:hover,
 .icon-btn.active {
-  border-color: var(--accent-line);
-  color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .icon-btn.spinning :deep(.icon) {
@@ -684,22 +705,22 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: 32px;
   padding: 0 11px;
-  border: 1px solid var(--accent-line);
-  border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
-  font-size: 11px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: filter 150ms ease, background 150ms ease;
+  transition: background 140ms ease;
 }
 
 .ai-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: var(--surface-hover);
 }
 
 .ai-btn:disabled {
@@ -711,8 +732,8 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 0;
+  border-radius: 8px;
   background: var(--surface);
 }
 
@@ -720,14 +741,14 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   width: 29px;
-  height: 27px;
+  height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-dim);
   cursor: pointer;
-  transition: all 150ms ease;
+  transition: all 140ms ease;
 }
 
 .segmented button:hover {
@@ -735,33 +756,34 @@ onBeforeUnmount(() => {
 }
 
 .segmented button.on {
-  background: var(--accent-soft);
-  color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent-line) inset;
+  background: color-mix(in srgb, var(--text) 17%, transparent);
+  color: var(--text);
 }
 
 .primary {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: 32px;
   padding: 0 13px;
   border: 0;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
-  color: #041012;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
   font: inherit;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 8px 22px var(--accent-soft);
-  transition: filter 150ms ease, transform 150ms ease;
+  transition: filter 140ms ease, transform 140ms ease;
 }
 
 .primary:hover {
-  filter: brightness(1.07);
-  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.primary:active {
+  filter: brightness(0.94);
 }
 
 .subbar {
@@ -787,7 +809,7 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: 10px;
+  font-size: 13px;
   cursor: pointer;
   transition: all 140ms ease;
 }
@@ -798,9 +820,9 @@ onBeforeUnmount(() => {
 }
 
 .chip.active {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -812,7 +834,7 @@ onBeforeUnmount(() => {
 
 .result-count {
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -833,7 +855,7 @@ onBeforeUnmount(() => {
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;
-  font-size: 10px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -930,20 +952,20 @@ onBeforeUnmount(() => {
 .batch-count {
   flex: 0 0 auto;
   color: var(--text);
-  font-size: 11px;
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
 }
 
 .batch-count strong {
   color: var(--accent);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .batch-hint {
   min-width: 0;
   overflow: hidden;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -962,7 +984,7 @@ onBeforeUnmount(() => {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -994,9 +1016,9 @@ onBeforeUnmount(() => {
   height: 28px;
   padding: 0 22px;
   border-top: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  background: transparent;
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   overflow: hidden;
 }
@@ -1013,6 +1035,22 @@ onBeforeUnmount(() => {
   opacity: 0.5;
 }
 
+.status-update {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fbbf24;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.status-update:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 1200px) {
   .search {
     width: 220px;
@@ -1021,7 +1059,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 1020px) {
   .app-body {
-    grid-template-columns: 224px minmax(0, 1fr);
+    grid-template-columns: 216px minmax(0, 1fr);
   }
 
   .primary span {

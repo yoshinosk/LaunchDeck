@@ -2,6 +2,7 @@ mod commands;
 mod ai;
 mod db;
 mod icons;
+mod maintenance;
 mod models;
 mod pinyin;
 mod platform;
@@ -496,6 +497,9 @@ pub fn run() {
                 commands::scan_all_internal(&handle, &state);
             });
 
+            // 每日自动维护：清理失效项 + 通过 winget 检测应用更新（每天最多执行一次）
+            maintenance::start_scheduler(app.handle().clone());
+
             // 手动启动才弹主界面；开机自启留在托盘，等用户点托盘或按快捷键再打开。
             if !autostart_launch {
                 show_main_window(app.handle());
@@ -569,6 +573,8 @@ pub fn run() {
             commands::scan_appx,
             commands::get_settings,
             commands::save_settings,
+            commands::get_maintenance_state,
+            commands::run_maintenance_now,
             commands::set_shortcut_capture,
             commands::export_data,
             commands::import_data,

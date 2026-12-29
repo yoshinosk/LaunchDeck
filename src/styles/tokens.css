@@ -1,25 +1,31 @@
 :root {
   color-scheme: dark;
-  --bg: #080a0e;
-  --bg-elevated: #0d1117;
-  --surface: rgba(255, 255, 255, 0.045);
-  --surface-hover: rgba(255, 255, 255, 0.075);
+  --bg: #1c1c1e;
+  --bg-elevated: #2c2c2e;
+  --panel: #242427;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-hover: rgba(255, 255, 255, 0.10);
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
-  --text: #e9eff7;
-  --text-muted: #8b98aa;
-  --text-dim: #5f6b7a;
-  --accent: #5eead4;
-  --accent-strong: #22d3ee;
-  --accent-soft: rgba(94, 234, 212, 0.12);
-  --amber: #fbbf24;
-  --danger: #f87171;
-  --danger-soft: rgba(248, 113, 113, 0.12);
-  --radius-lg: 20px;
-  --radius-md: 14px;
-  --radius-sm: 10px;
+  --text: #f5f5f7;
+  --text-muted: rgba(235, 235, 245, 0.62);
+  --text-dim: rgba(235, 235, 245, 0.34);
+  --accent: #0a84ff;
+  --accent-strong: #409cff;
+  --accent-soft: rgba(10, 132, 255, 0.16);
+  --amber: #ffd60a;
+  --danger: #ff453a;
+  --danger-soft: rgba(255, 69, 58, 0.14);
+  --scrollbar: rgba(255, 255, 255, 0.18);
+  --window-glass: rgba(28, 28, 32, 0.40);
+  --sidebar-glass: rgba(255, 255, 255, 0.045);
+  --titlebar-glass: rgba(255, 255, 255, 0.015);
+  --window-border: rgba(255, 255, 255, 0.14);
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
   --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
   --font:
-    "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system,
-    "PingFang SC", "Microsoft YaHei", sans-serif;
+    "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI",
+    -apple-system, "PingFang SC", "Microsoft YaHei UI", sans-serif;
 }

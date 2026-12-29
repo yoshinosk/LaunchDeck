@@ -196,14 +196,14 @@ function onExcludeSearch(event: Event) {
 .panel-title {
   margin: 0;
   color: var(--text);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 650;
 }
 
 .panel-sub {
   margin: 3px 0 0;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .panel-badge {
@@ -211,7 +211,7 @@ function onExcludeSearch(event: Event) {
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 9.5px;
+  font-size: 12.5px;
 }
 
 .setting-block {
@@ -223,7 +223,7 @@ function onExcludeSearch(event: Event) {
 
 .setting-block > label {
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -257,7 +257,7 @@ function onExcludeSearch(event: Event) {
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -277,7 +277,7 @@ input[type="number"] {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
 }
 
 select option {
@@ -299,7 +299,7 @@ select option {
   align-items: center;
   gap: 7px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 

@@ -45,7 +45,7 @@ import Icon from "./Icon.vue";
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(20px);
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 13.5px;
   white-space: nowrap;
 }
 

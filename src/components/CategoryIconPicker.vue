@@ -211,7 +211,7 @@ nextTick(() => searchInput.value?.focus());
 .picker-title {
   display: block;
   color: var(--text);
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 650;
 }
 
@@ -219,7 +219,7 @@ nextTick(() => searchInput.value?.focus());
   display: block;
   margin-top: 3px;
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: 12.5px;
 }
 
 .picker-close {
@@ -268,7 +268,7 @@ nextTick(() => searchInput.value?.focus());
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
 }
 
 .picker-search button {
@@ -276,7 +276,7 @@ nextTick(() => searchInput.value?.focus());
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: 10px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -300,13 +300,13 @@ nextTick(() => searchInput.value?.focus());
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: 10px;
+  font-size: 13px;
   cursor: pointer;
 }
 
 .picker-tabs button span {
   opacity: 0.55;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .picker-tabs button:hover {
@@ -324,7 +324,7 @@ nextTick(() => searchInput.value?.focus());
   flex: none;
   padding: 0 14px 6px;
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: 12.5px;
 }
 
 .picker-scroll {
@@ -374,7 +374,7 @@ nextTick(() => searchInput.value?.focus());
   place-items: center;
   height: 100%;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13.5px;
 }
 
 .picker-foot {
@@ -388,7 +388,7 @@ nextTick(() => searchInput.value?.focus());
 
 .picker-foot span {
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
@@ -401,7 +401,7 @@ nextTick(() => searchInput.value?.focus());
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 

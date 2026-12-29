@@ -154,7 +154,7 @@ h3 {
 .dialog-heading p {
   margin: 3px 0 0;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: 13px;
 }
 
 .category-list {
@@ -178,7 +178,7 @@ h3 {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 13.5px;
   text-align: left;
   cursor: pointer;
 }
@@ -213,7 +213,7 @@ h3 {
 .category-count {
   flex: 0 0 auto;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -223,14 +223,14 @@ h3 {
   border: 1px dashed var(--border);
   border-radius: 10px;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13.5px;
   text-align: center;
 }
 
 .move-hint {
   margin: 12px 0 0;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.65;
 }
 
@@ -247,7 +247,7 @@ button.confirm {
   padding: 0 16px;
   border-radius: 9px;
   font: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
 }

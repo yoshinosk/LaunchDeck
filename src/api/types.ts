@@ -76,6 +76,8 @@ export interface Item {
   company: string;
   productName: string;
   fileVersion: string;
+  /** winget 检测到的可用新版本；为空表示没有可用更新 */
+  latestVersion: string;
   originItemId: number | null;
   aiClassifiedAt: number | null;
   aiConfidence: number | null;
@@ -153,6 +155,8 @@ export interface AppSettings {
   mainShortcut: string;
   checkInvalid: boolean;
   recordOpenCount: boolean;
+  /** 每天自动清理失效项并检测分类内应用更新 */
+  autoMaintenance: boolean;
   updateUrl: string | null;
   aiEnabled: boolean;
   aiBaseUrl: string;
@@ -176,6 +180,40 @@ export interface SettingsSaveResult {
   settings: AppSettings;
   /** 注册失败的全局快捷键提示，保存设置后展示给用户 */
   shortcutErrors: string[];
+}
+
+export interface AppUpdateInfo {
+  name: string;
+  target: string;
+  wingetId: string;
+  currentVersion: string;
+  latestVersion: string;
+}
+
+export interface SourceSyncInfo {
+  sourceId: number;
+  name: string;
+  path: string;
+  added: number;
+  removed: number;
+  updated: number;
+  total: number;
+  error: string;
+  skipped: boolean;
+}
+
+export interface MaintenanceState {
+  lastRunAt: number;
+  cleanedInvalid: number;
+  updatesAvailable: number;
+  updateCheckOk: boolean;
+  lastError: string;
+  updates: AppUpdateInfo[];
+  syncedSources: SourceSyncInfo[];
+  itemsAdded: number;
+  itemsRemoved: number;
+  itemsUpdated: number;
+  running: boolean;
 }
 
 export interface AiConfigInput {

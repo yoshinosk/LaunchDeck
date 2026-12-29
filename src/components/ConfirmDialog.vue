@@ -82,7 +82,7 @@ h3 {
 p {
   margin: 8px 0 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 14.5px;
   line-height: 1.75;
 }
 
@@ -98,7 +98,7 @@ button {
   padding: 0 16px;
   border-radius: 9px;
   font: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
 }

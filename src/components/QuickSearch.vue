@@ -14,7 +14,6 @@ const items = ref<Item[]>([]);
 const selected = ref(0);
 const loading = ref(false);
 const emptyMode = ref<EmptyMode>("recent");
-const historyQueries = ref<string[]>([]);
 const notice = ref("");
 const input = ref<HTMLInputElement | null>(null);
 let timer: number | undefined;
@@ -29,6 +28,9 @@ let focusedSinceShow = false;
 let hideTimer: number | undefined;
 // 聚焦调度：onMounted、quick-search-shown、窗口 Focused(true) 都会请求聚焦，
 // 以前各自起一条重试链，全选于是被重复执行。现在共用一条链，全选按「每次显示」记一次。
+// 启动失败后重新唤出面板时要展示的提示。重新显示会触发一次焦点复位，
+// 复位逻辑不能把它当成上一次会话的残留内容清掉。
+let pendingNotice = "";
 let focusTimer: number | undefined;
 let focusRetries = 0;
 let selectPending = false;
@@ -37,15 +39,7 @@ const title = computed(() => {
   if (query.value.trim()) return "搜索结果";
   return emptyMode.value === "recent" ? "最近使用" : "最常用";
 });
-const shortcutLabel = computed(
-  () => state.settings.quickSearchShortcut || "Ctrl+Alt+Space",
-);
-const subtitle = computed(() => {
-  if (query.value.trim()) return `${items.value.length} 个匹配项目`;
-  return emptyMode.value === "recent"
-    ? "按最近启动时间排序"
-    : "按启动次数排序";
-});
+const subtitle = computed(() => `${items.value.length} 个匹配项目`);
 
 async function load() {
   loading.value = true;
@@ -78,29 +72,6 @@ function setEmptyMode(mode: EmptyMode) {
   if (emptyMode.value === mode) return;
   emptyMode.value = mode;
   void load();
-  focusInput(false);
-}
-
-async function refreshHistory() {
-  try {
-    historyQueries.value = await api.listRecentSearches(6);
-  } catch {
-    historyQueries.value = [];
-  }
-}
-
-function applyHistory(value: string) {
-  query.value = value;
-  focusInput(false);
-}
-
-async function clearHistory() {
-  try {
-    await api.clearSearchHistory();
-  } catch {
-    // 忽略：下次刷新会重新拉取
-  }
-  historyQueries.value = [];
   focusInput(false);
 }
 
@@ -203,14 +174,25 @@ async function close() {
   await getCurrentWindow().hide();
 }
 
-async function recordQuery() {
-  const keyword = query.value.trim();
-  if (!keyword) return;
+async function hidePanelNow() {
   try {
-    await api.recordSearch(keyword);
-    await refreshHistory();
+    await close();
   } catch {
-    // 历史记录失败不影响启动
+    // 浏览器预览或窗口已关闭时忽略
+  }
+}
+
+/**
+ * 启动失败后把原因带回面板：先重新显示窗口，再展示提示。
+ * 面板在启动时已经立刻隐藏，不能只依赖隐藏窗口里的 notice 显示错误。
+ */
+async function reopenWithNotice(message: string) {
+  pendingNotice = message;
+  showNotice(message, 3200);
+  try {
+    await api.openQuickSearch();
+  } catch {
+    // 重新打开失败时保留 notice，下次手动呼出仍能看到
   }
 }
 
@@ -228,23 +210,25 @@ function resetSearchState() {
 }
 
 async function launch(item: Item, asAdmin = false) {
+  // 先隐藏面板，再让后端启动目标应用：launch_item 可能包含 UAC 提权确认、
+  // 多项目之间的间隔等待等耗时步骤，不能等它返回后才收起窗口，
+  // 否则目标应用的窗口会先弹出来盖住面板，快速搜索窗口还会残留一会儿。
+  resetSearchState();
+  await hidePanelNow();
   try {
     await api.launchItem(item.id, asAdmin);
-    await recordQuery();
-    resetSearchState();
-    await close();
   } catch (error) {
-    showNotice(String(error), 2600);
+    await reopenWithNotice(String(error));
   }
 }
 
 async function reveal(item: Item) {
+  resetSearchState();
+  await hidePanelNow();
   try {
     await api.revealItem(item.id);
-    await recordQuery();
-    await close();
   } catch (error) {
-    showNotice(String(error), 2600);
+    await reopenWithNotice(String(error));
   }
 }
 
@@ -358,7 +342,6 @@ onMounted(async () => {
     // 浏览器预览时忽略
   }
   await load();
-  await refreshHistory();
   focusInput(true);
 
   if (isTauri) {
@@ -374,9 +357,10 @@ onMounted(async () => {
           if (!focusedSinceShow) {
             focusedSinceShow = true;
             query.value = "";
-            notice.value = "";
+            // 启动失败被重新唤出时，把待展示的错误原因接上；正常呼出则清空旧提示。
+            notice.value = pendingNotice;
+            pendingNotice = "";
             load();
-            refreshHistory();
           }
           // 焦点事件只补聚焦，不请求全选：全选由 quick-search-shown 统一申请一次，
           // 后端定时 refocus 与 Focused(true) 都会走到这里，重复 select 会打断用户输入。
@@ -424,14 +408,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="quick-shell" @click="onShellClick">
-    <header class="quick-head" data-tauri-drag-region>
-      <span class="quick-mark">✦</span>
-      <span class="quick-title">快速搜索</span>
-      <span class="quick-hint">Esc 关闭 · ↑↓ 选择</span>
-    </header>
-
-    <div class="quick-search">
-      <Icon name="search" :size="18" />
+    <div class="quick-search" data-tauri-drag-region>
+      <Icon name="search" :size="20" />
       <input
         ref="input"
         v-model="query"
@@ -448,7 +426,7 @@ onBeforeUnmount(() => {
         @mousedown.prevent
         @click="openMainPanel"
       >
-        <Icon name="grid" :size="14" />
+        <Icon name="grid" :size="15" />
       </button>
     </div>
 
@@ -471,31 +449,9 @@ onBeforeUnmount(() => {
           最常用
         </button>
       </div>
-      <div v-if="historyQueries.length > 0" class="quick-history">
-        <span class="quick-history-label">最近搜索</span>
-        <button
-          v-for="value in historyQueries"
-          :key="value"
-          type="button"
-          class="quick-chip"
-          :title="value"
-          @mousedown.prevent
-          @click="applyHistory(value)"
-        >
-          {{ value }}
-        </button>
-        <button
-          type="button"
-          class="quick-chip clear"
-          @mousedown.prevent
-          @click="clearHistory"
-        >
-          清除
-        </button>
-      </div>
     </div>
 
-    <div class="quick-result-head">
+    <div v-if="query.trim()" class="quick-result-head">
       <span>{{ title }}</span>
       <span>{{ subtitle }}</span>
     </div>
@@ -507,19 +463,15 @@ onBeforeUnmount(() => {
         type="button"
         class="quick-row"
         :class="{ selected: index === selected }"
+        :title="item.remark ? `${item.remark}\n${item.target}` : item.target"
         @mouseenter="selected = index"
         @mousedown.prevent
         @click="launch(item)"
       >
-        <ToolIcon :item="item" :size="38" />
+        <ToolIcon :item="item" :size="36" />
         <span class="quick-row-copy">
           <span class="quick-row-name">{{ item.name }}</span>
-          <span class="quick-row-path" :title="item.target">{{ item.target }}</span>
-          <span v-if="item.remark" class="quick-row-note" :title="item.remark">{{ item.remark }}</span>
-        </span>
-        <span class="quick-row-meta">
-          <span v-if="item.categoryName" class="quick-tag">{{ item.categoryName }}</span>
-          <span class="quick-enter">↵</span>
+          <span class="quick-row-sub">{{ item.remark || item.target }}</span>
         </span>
       </button>
 
@@ -536,69 +488,58 @@ onBeforeUnmount(() => {
         <b>↵</b> 启动
         <b>Ctrl+↵</b> 管理员
         <b>Shift+↵</b> 复制路径
-        <b>Ctrl+Shift+↵</b> 定位
       </span>
-      <span class="quick-shortcut">{{ shortcutLabel }} 呼出</span>
+      <span class="quick-shortcut">Esc 关闭</span>
     </footer>
   </div>
 </template>
 
 <style scoped>
+/* 参考 macOS Spotlight：深色毛玻璃浮层、无边框大搜索框、干净的单列结果。 */
 .quick-shell {
+  --q-text: rgba(255, 255, 255, 0.96);
+  --q-sub: rgba(235, 235, 245, 0.56);
+  --q-line: rgba(255, 255, 255, 0.1);
+  --q-hover: rgba(255, 255, 255, 0.13);
+  --q-key: rgba(255, 255, 255, 0.09);
+  --q-on: rgba(255, 255, 255, 0.17);
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 0 16px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 18px;
+  padding: 0 10px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 16px;
   background:
-    radial-gradient(700px 300px at 50% -30%, var(--accent-soft), transparent 70%),
-    color-mix(in srgb, var(--bg) 96%, transparent);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+    radial-gradient(520px 220px at 50% -40%, rgba(255, 255, 255, 0.07), transparent 72%),
+    rgba(32, 32, 36, 0.52);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--q-text);
+  font-family: "SF Pro Text", "Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   overflow: hidden;
 }
 
-.quick-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 42px;
-  color: var(--text-dim);
-  font-size: 10px;
-}
-
-.quick-mark {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 12px;
-}
-
-.quick-title {
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.quick-hint {
-  margin-left: auto;
-  font-size: 9.5px;
+:global(html[data-theme="light"]) .quick-shell {
+  --q-text: rgba(0, 0, 0, 0.9);
+  --q-sub: rgba(60, 60, 67, 0.55);
+  --q-line: rgba(0, 0, 0, 0.1);
+  --q-hover: rgba(0, 0, 0, 0.08);
+  --q-key: rgba(0, 0, 0, 0.06);
+  --q-on: #ffffff;
+  border-color: rgba(0, 0, 0, 0.12);
+  background:
+    radial-gradient(520px 220px at 50% -40%, rgba(255, 255, 255, 0.75), transparent 72%),
+    rgba(244, 244, 248, 0.62);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .quick-search {
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 46px;
-  padding: 0 13px;
-  border: 1px solid var(--accent-line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  gap: 10px;
+  height: 58px;
+  padding: 0 10px 0 12px;
+  border-bottom: 1px solid var(--q-line);
+  color: var(--q-sub);
 }
 
 .quick-search input {
@@ -607,129 +548,111 @@ onBeforeUnmount(() => {
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--text);
+  color: var(--q-text);
   font: inherit;
-  font-size: 14px;
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
 }
 
 .quick-search input::placeholder {
-  color: var(--text-dim);
+  color: var(--q-sub);
 }
 
 .spinner {
-  width: 13px;
-  height: 13px;
-  border: 2px solid var(--accent-soft);
-  border-top-color: var(--accent);
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--q-key);
+  border-top-color: var(--q-sub);
   border-radius: 50%;
   animation: spin 800ms linear infinite;
+}
+
+.quick-open-main {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--q-sub);
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.quick-open-main:hover {
+  color: var(--q-text);
+  background: var(--q-hover);
 }
 
 .quick-tools {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 2px 0;
+  padding: 9px 6px 3px;
 }
 
 .quick-mode {
   display: flex;
-  flex: none;
+  gap: 2px;
   padding: 2px;
-  border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--q-key);
 }
 
 .quick-mode button {
-  padding: 4px 8px;
+  padding: 3px 10px;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--text-dim);
-  font-size: 9.5px;
+  color: var(--q-sub);
+  font-size: 12.5px;
   cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .quick-mode button.on {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.quick-history {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  align-items: center;
-  gap: 5px;
-  overflow: hidden;
-}
-
-.quick-history-label {
-  flex: none;
-  color: var(--text-dim);
-  font-size: 9px;
-}
-
-.quick-chip {
-  max-width: 120px;
-  overflow: hidden;
-  padding: 3px 7px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.quick-chip:hover {
-  border-color: var(--accent-line);
-  color: var(--text);
-}
-
-.quick-chip.clear {
-  flex: none;
-  color: var(--text-dim);
+  background: var(--q-on);
+  color: var(--q-text);
+  font-weight: 500;
 }
 
 .quick-result-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 4px 7px;
-  color: var(--text-dim);
-  font-size: 10px;
+  padding: 10px 10px 4px;
+  color: var(--q-sub);
+  font-size: 12.5px;
 }
 
 .quick-results {
   flex: 1;
   min-height: 0;
+  padding: 2px 0;
   overflow-y: auto;
 }
 
 .quick-row {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 12px;
   width: 100%;
-  min-height: 56px;
-  padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: 11px;
+  min-height: 54px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--q-text);
   text-align: left;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background 110ms ease;
 }
 
 .quick-row.selected {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--text);
+  background: var(--q-hover);
 }
 
 .quick-row-copy {
@@ -742,62 +665,21 @@ onBeforeUnmount(() => {
 
 .quick-row-name {
   overflow: hidden;
-  color: var(--text);
+  color: var(--q-text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-row-sub {
+  overflow: hidden;
+  color: var(--q-sub);
   font-size: 12.5px;
-  font-weight: 600;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.quick-row-path {
-  overflow: hidden;
-  color: var(--text-dim);
-  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
-  font-size: 9.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.quick-row-note {
-  overflow: hidden;
-  color: var(--text-dim);
-  font-size: 9.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.quick-row-meta {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.quick-tag {
-  max-width: 100px;
-  overflow: hidden;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-muted);
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.quick-enter {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: var(--text-dim);
-  font-size: 9px;
-  opacity: 0;
-}
-
-.quick-row.selected .quick-enter {
-  opacity: 1;
 }
 
 .quick-empty {
@@ -807,7 +689,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   height: 100%;
   min-height: 120px;
-  color: var(--text-dim);
+  color: var(--q-sub);
   text-align: center;
 }
 
@@ -816,20 +698,20 @@ onBeforeUnmount(() => {
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--q-line);
   border-radius: 14px;
-  color: var(--text-dim);
+  color: var(--q-sub);
   font-size: 22px;
 }
 
 .quick-empty p {
   margin: 10px 0 2px;
-  color: var(--text-muted);
-  font-size: 12px;
+  color: var(--q-text);
+  font-size: 14.5px;
 }
 
 .quick-empty small {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .quick-foot {
@@ -837,10 +719,11 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 28px;
-  border-top: 1px solid var(--border);
-  color: var(--text-dim);
-  font-size: 9px;
+  height: 30px;
+  padding: 0 6px;
+  border-top: 1px solid var(--q-line);
+  color: var(--q-sub);
+  font-size: 12px;
 }
 
 .quick-foot span {
@@ -856,10 +739,10 @@ onBeforeUnmount(() => {
 }
 
 .quick-actions b {
-  padding: 1px 4px;
-  border: 1px solid var(--border);
+  padding: 1px 5px;
   border-radius: 4px;
-  color: var(--text-muted);
+  background: var(--q-key);
+  color: var(--q-text);
   font-weight: 500;
 }
 
@@ -874,32 +757,5 @@ onBeforeUnmount(() => {
 
 .quick-shortcut {
   flex: none;
-}
-
-.quick-open-main {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: color 120ms ease, background 120ms ease;
-}
-
-.quick-open-main:hover {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 </style>

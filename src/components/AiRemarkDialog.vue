@@ -236,7 +236,7 @@ h2 {
 .title p {
   margin: 3px 0 0;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13.5px;
 }
 
 .icon-button {
@@ -275,7 +275,7 @@ h2 {
 .setup-intro p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.5px;
   line-height: 1.5;
 }
 
@@ -290,7 +290,7 @@ h2 {
 .setup-section h4 {
   margin: 0 0 9px;
   color: var(--text);
-  font-size: 12px;
+  font-size: 14.5px;
 }
 
 .range-row {
@@ -308,14 +308,14 @@ h2 {
   border: 1px solid var(--border);
   border-radius: 9px;
   color: var(--text);
-  font-size: 12px;
+  font-size: 14.5px;
   cursor: pointer;
 }
 
 .range-row label span {
   grid-column: 2;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -336,14 +336,14 @@ h2 {
   border-radius: 9px;
   background: rgba(251, 191, 36, 0.08);
   color: #fde68a;
-  font-size: 11px;
+  font-size: 13.5px;
   line-height: 1.5;
 }
 
 .setup-hint {
   margin: 10px 0 0;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -365,7 +365,7 @@ h2 {
 .ghost {
   padding: 8px 14px;
   border-radius: 9px;
-  font-size: 12px;
+  font-size: 14.5px;
 }
 
 .primary {
@@ -417,7 +417,7 @@ h2 {
 .result p {
   margin: 0;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13.5px;
 }
 
 .spinner {
@@ -472,7 +472,7 @@ h2 {
   border-radius: 9px;
   background: rgba(248, 113, 113, 0.08);
   color: #fca5a5;
-  font-size: 10px;
+  font-size: 13px;
   text-align: left;
 }
 

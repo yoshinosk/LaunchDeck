@@ -128,53 +128,17 @@ pub fn scan_source_internal(app: &AppHandle, state: &AppState, source_id: i64) {
 
     tauri::async_runtime::spawn_blocking(move || {
         let scan_started = crate::now_millis();
-        let progress_handle = handle.clone();
-
-        let is_installed_source = source.path.eq_ignore_ascii_case(INSTALLED_SOURCE_PATH);
-        let report = if is_installed_source {
-            // 注册表主进程 + 开始菜单 Appx 都算「已安装程序」。
-            let report = scanner::scan_installed_bundle();
-            let _ = progress_handle.emit(
-                "scan-progress",
-                json!({ "sourceId": source_id, "found": report.tools.len() }),
-            );
-            report
-        } else {
-            match scanner::scan(Path::new(&source.path), |found| {
-                let _ = progress_handle.emit(
-                    "scan-progress",
-                    json!({ "sourceId": source_id, "found": found }),
-                );
-            }) {
-                Ok(report) => report,
-                Err(message) => {
-                    if let Ok(mut scans) = scan_state.scans.lock() {
-                        scans.remove(&source_id);
-                    }
-                    let _ = progress_handle.emit(
-                        "scan-failed",
-                        json!({ "sourceId": source_id, "message": message }),
-                    );
-                    return;
-                }
-            }
-        };
-
-        // 只有完整扫描才清理本次未出现过的旧项目。根目录不可访问或部分目录
-        // 读取失败时保留旧记录，避免外接盘、网络盘临时掉线清空整个分类。
-        let outcome = scan_state
-            .db
-            .apply_scan(source_id, scan_started, &report.tools, report.complete);
+        let outcome = scan_source_now(&handle, &scan_state, &source, scan_started);
 
         if let Ok(mut scans) = scan_state.scans.lock() {
             scans.remove(&source_id);
         }
 
         match outcome {
-            Ok(count) => {
+            Ok(result) => {
                 let _ = handle.emit(
                     "scan-finished",
-                    json!({ "sourceId": source_id, "count": count }),
+                    json!({ "sourceId": source_id, "count": result.total }),
                 );
                 let _ = handle.emit("library-changed", ());
             }
@@ -186,6 +150,39 @@ pub fn scan_source_internal(app: &AppHandle, state: &AppState, source_id: i64) {
             }
         }
     });
+}
+
+/// 实际执行一次来源扫描并写库（调用方必须已经在 state.scans 里占好该来源的扫描槽）。
+/// 除普通扫描外，每日维护也复用这里来检测已安装程序 / 文件夹内容的变动。
+pub fn scan_source_now(
+    app: &AppHandle,
+    state: &AppState,
+    source: &Source,
+    scan_started: i64,
+) -> Result<ScanApplyResult, String> {
+    let is_installed_source = source.path.eq_ignore_ascii_case(INSTALLED_SOURCE_PATH);
+    let report = if is_installed_source {
+        // 注册表主进程 + 开始菜单 Appx 都算「已安装程序」。
+        let report = scanner::scan_installed_bundle();
+        let _ = app.emit(
+            "scan-progress",
+            json!({ "sourceId": source.id, "found": report.tools.len() }),
+        );
+        report
+    } else {
+        scanner::scan(Path::new(&source.path), |found| {
+            let _ = app.emit(
+                "scan-progress",
+                json!({ "sourceId": source.id, "found": found }),
+            );
+        })?
+    };
+
+    // 只有完整扫描才清理本次未出现过的旧项目。根目录不可访问或部分目录
+    // 读取失败时保留旧记录，避免外接盘、网络盘临时掉线清空整个分类。
+    state
+        .db
+        .apply_scan_details(source.id, scan_started, &report.tools, report.complete)
 }
 
 pub fn scan_all_internal(app: &AppHandle, state: &AppState) {
@@ -524,7 +521,7 @@ pub fn scan_all(app: AppHandle, state: State<'_, AppState>) -> Result<(), String
 }
 
 #[tauri::command]
-pub fn launch_item(
+pub async fn launch_item(
     state: State<'_, AppState>,
     id: i64,
     as_admin: Option<bool>,
@@ -728,6 +725,18 @@ pub fn scan_appx(app: AppHandle, state: State<'_, AppState>) -> Result<usize, St
 #[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
     state.db.load_settings()
+}
+
+/// 读取上次每日维护（失效清理 + 更新检测）的结果快照。
+#[tauri::command]
+pub fn get_maintenance_state(state: State<'_, AppState>) -> MaintenanceState {
+    crate::maintenance::load_state(&state.db)
+}
+
+/// 立即执行一次维护。耗时主要在 winget 检测，放到异步线程里避免卡住界面。
+#[tauri::command]
+pub async fn run_maintenance_now(app: AppHandle) -> Result<MaintenanceState, String> {
+    crate::maintenance::run_maintenance(&app)
 }
 
 /// 快捷键录制开关：进入录制时清空全局热键，结束录制后按已保存的设置重新注册。

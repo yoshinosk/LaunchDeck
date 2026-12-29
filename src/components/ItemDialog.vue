@@ -628,7 +628,7 @@ h2 {
 .dialog-head p {
   margin: 5px 0 0;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13.5px;
   line-height: 1.6;
 }
 
@@ -672,7 +672,7 @@ h2 {
 
 .field > span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
@@ -686,7 +686,7 @@ h2 {
 
 .field-head > span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
@@ -701,7 +701,7 @@ h2 {
   background: var(--accent-soft);
   color: var(--accent);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -723,7 +723,7 @@ h2 {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   resize: vertical;
 }
 
@@ -741,7 +741,7 @@ h2 {
 
 .hint {
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -784,14 +784,14 @@ h2 {
 
 .type-copy b {
   color: var(--text);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .type-copy small {
   display: none;
   color: var(--text-dim);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .path-input {
@@ -814,7 +814,7 @@ h2 {
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 
@@ -838,7 +838,7 @@ h2 {
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -883,20 +883,20 @@ h2 {
 .app-name {
   flex: 1;
   overflow: hidden;
-  font-size: 11.5px;
+  font-size: 13.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .app-kind {
   color: var(--text-dim);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .app-empty {
   margin: 10px;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13.5px;
 }
 
 .multi-actions {
@@ -911,7 +911,7 @@ h2 {
   align-items: center;
   gap: 6px;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: 13px;
 }
 
 .interval input {
@@ -923,7 +923,7 @@ h2 {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 11px;
+  font-size: 13.5px;
 }
 
 .icon-line {
@@ -934,7 +934,7 @@ h2 {
 
 .icon-label {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
@@ -961,7 +961,7 @@ h2 {
   background: transparent;
   color: var(--accent);
   font: inherit;
-  font-size: 10.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -976,7 +976,7 @@ h2 {
   align-items: center;
   gap: 7px;
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 
@@ -998,7 +998,7 @@ h2 {
   padding: 0 16px;
   border-radius: 9px;
   font: inherit;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
 }

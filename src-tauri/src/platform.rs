@@ -8,9 +8,14 @@ use image::imageops::FilterType;
 use image::{ExtendedColorType, ImageBuffer, ImageEncoder, Rgba};
 use regex::Regex;
 use std::ffi::c_void;
+use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
+
+/// 不给子进程创建控制台窗口：LaunchDeck 是 GUI 程序，直接启动 powershell 等
+/// 控制台程序会闪出一个黑框，后台辅助命令都需要带上这个标志。
+pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 use windows::core::{ComInterface, PCWSTR, HSTRING};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Gdi::{GetObjectW, BITMAP};
@@ -704,12 +709,14 @@ pub fn fetch_url_info(raw_url: &str) -> Result<UrlInfo, String> {
 }
 
 pub fn list_start_apps() -> Result<Vec<AppEntry>, String> {
+    // 每次扫描开始菜单/已安装应用都会调用这里，必须隐藏控制台，否则每次启动都会闪出 PowerShell 窗口。
     let output = Command::new("powershell")
         .args([
             "-NoProfile",
             "-Command",
             "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress",
         ])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|error| error.to_string())?;
     if !output.status.success() {

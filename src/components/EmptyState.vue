@@ -130,7 +130,7 @@ p {
   max-width: 540px;
   margin: 10px 0 0;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 14.5px;
   line-height: 1.8;
 }
 
@@ -144,7 +144,7 @@ p {
   padding: 0 18px;
   border-radius: 11px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
 }
