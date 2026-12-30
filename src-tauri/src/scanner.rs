@@ -161,6 +161,7 @@ pub fn scan_installed_apps() -> Vec<ScannedTool> {
     let mut tools: Vec<ScannedTool> = registry
         .installed_apps()
         .iter()
+        .filter(|app| crate::platform::exe_has_icon(&app.path.to_string_lossy()))
         .map(|app| {
             let meta = std::fs::metadata(&app.path).ok();
             let modified_at = meta
@@ -573,6 +574,10 @@ where
             .map(|value| value.to_string_lossy().to_string())
             .unwrap_or_else(|| "未命名".to_string());
         if is_uninstaller(&stem, &ext) {
+            continue;
+        }
+        // 命令行工具通常没有图标资源，归为不可直接双击启动的辅助程序，不收录。
+        if ext == "exe" && !crate::platform::exe_has_icon(&path.display().to_string()) {
             continue;
         }
 

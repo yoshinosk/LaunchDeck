@@ -52,7 +52,7 @@ LaunchDeck 是一个面向 Windows 11 的本地工具启动器。它会递归扫
 
 ### 主进程识别
 
-扫描时优先读取注册表里的已安装程序主进程（App Paths、Uninstall 的 `DisplayIcon` / `InstallLocation`），只收录主入口。`unins*`、`Uninstall`、`setup`、`Update`、`CrashPad`、JRE / JBR 工具等辅助进程会被过滤；便携软件则按应用目录根层主入口或名称最匹配的深层入口选取，避免把整个运行时目录都收进来。
+扫描时优先读取注册表里的已安装程序主进程（App Paths、Uninstall 的 `DisplayIcon` / `InstallLocation`），只收录主入口。`unins*`、`Uninstall`、`setup`、`Update`、`CrashPad`、JRE / JBR 工具等辅助进程会被过滤；没有内嵌图标资源的 `.exe` 会被视为命令行工具（如 `adb`、`fastboot`、`sqlite3`、`7z`）不予收录；便携软件则按应用目录根层主入口或名称最匹配的深层入口选取，避免把整个运行时目录都收进来。
 
 ### 开始菜单与 Appx
 
@@ -325,7 +325,7 @@ LaunchDeck/
 
 **部分应用只显示通用图标？**
 
-图标提取依赖 Windows Shell，个别 UWP / 打包应用或没有图标资源的程序可能返回通用图标。
+图标提取依赖 Windows Shell，个别 UWP / 打包应用可能返回通用图标；没有内嵌图标的 `.exe` 会在扫描时按命令行工具排除。
 
 **换电脑怎么迁移？**
 

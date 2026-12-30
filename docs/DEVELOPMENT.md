@@ -131,6 +131,7 @@ LaunchDeck 由两层组成：
 
 - 递归收集 `.exe`、`.lnk`、`.bat`、`.cmd`、`.com`、`.ps1`。
 - 优先使用注册表主进程信息；`unins*`、`Uninstall`、`setup`、`Update`、`CrashPad`、`fcp`、`FcHash`、JRE / JBR 工具等会被过滤。
+- 文件夹扫描和已安装程序扫描都会排除没有内嵌图标资源（`RT_GROUP_ICON`）的 `.exe`，视为命令行工具，不进入启动列表。
 - 内置「已安装程序」同时收录注册表主进程和 `Get-StartApps` 里 `kind=appx` 的应用；Appx 以 AUMID 为目标，图标按 `shell:AppsFolder\AUMID` 解析。
 - 便携软件按应用目录根层主入口或名称最匹配的深层入口选取，避免收录整个运行时目录。
 - 扫描跳过 `.` 开头目录、`$RECYCLE.BIN`、`System Volume Information`、`Windows`、`WinSxS`、`node_modules`、`Recovery`、JRE / JBR / runtime / mingw / lib / share 等目录。

@@ -126,6 +126,56 @@ pub fn extract_icon_png(path: &str) -> Option<Vec<u8>> {
     result
 }
 
+/// 判断 exe 是否自带图标资源（RT_GROUP_ICON）。
+///
+/// 通过命令行调用的工具通常不嵌入图标，Windows Shell 只会给出通用默认图标。
+/// 扫描时用这个特征排除 adb / fastboot / 7z 这类命令行程序。
+pub fn exe_has_icon(path: &str) -> bool {
+    use windows::Win32::Foundation::{BOOL, HANDLE, HMODULE};
+    use windows::Win32::System::LibraryLoader::{
+        EnumResourceNamesW, FreeLibrary, LoadLibraryExW, LOAD_LIBRARY_AS_DATAFILE,
+    };
+
+    unsafe extern "system" fn mark_found(
+        _module: HMODULE,
+        _resource_type: PCWSTR,
+        _resource_name: PCWSTR,
+        lparam: isize,
+    ) -> BOOL {
+        if lparam != 0 {
+            unsafe { *(lparam as *mut bool) = true };
+        }
+        // 找到任意一个图标组就够了，返回 FALSE 提前结束枚举。
+        BOOL(0)
+    }
+
+    let wide = HSTRING::from(path);
+    // 以数据文件方式加载，不执行 DllMain，也不受目标 exe 位数限制。
+    let Ok(module) = (unsafe {
+        LoadLibraryExW(
+            PCWSTR(wide.as_ptr()),
+            HANDLE(0),
+            LOAD_LIBRARY_AS_DATAFILE,
+        )
+    }) else {
+        return false;
+    };
+
+    let mut found = false;
+    // RT_GROUP_ICON 的资源类型 ID 为 14，通过 MAKEINTRESOURCE 指针传入。
+    let resource_type = PCWSTR(14 as *const u16);
+    unsafe {
+        let _ = EnumResourceNamesW(
+            module,
+            resource_type,
+            Some(mark_found),
+            &mut found as *mut bool as isize,
+        );
+        let _ = FreeLibrary(module);
+    }
+    found
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ShortcutTarget {
     pub target: String,
@@ -791,6 +841,21 @@ mod tests {
             !info.file_description.is_empty() || !info.product_name.is_empty(),
             "至少应读到 FileDescription 或 ProductName"
         );
+    }
+
+    #[test]
+    fn detects_whether_exe_has_embedded_icon() {
+        let system_root = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".to_string());
+        let system32 = Path::new(&system_root).join("System32");
+        assert!(
+            exe_has_icon(&system32.join("notepad.exe").to_string_lossy()),
+            "记事本应带有图标资源"
+        );
+        assert!(
+            !exe_has_icon(&system32.join("ping.exe").to_string_lossy()),
+            "ping 这类命令行工具没有图标资源"
+        );
+        assert!(!exe_has_icon(r"C:\不存在的目录\missing.exe"));
     }
 
     #[test]

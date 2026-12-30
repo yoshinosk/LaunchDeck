@@ -345,7 +345,11 @@ fn infer_root_executables(dir: &Path, display_name: &str) -> Vec<PathBuf> {
     let candidates: Vec<PathBuf> = read_dir
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| is_real_exe(path) && !is_helper_name(path))
+        .filter(|path| {
+            is_real_exe(path)
+                && !is_helper_name(path)
+                && crate::platform::exe_has_icon(&path.to_string_lossy())
+        })
         .collect();
     if candidates.is_empty() {
         return Vec::new();
