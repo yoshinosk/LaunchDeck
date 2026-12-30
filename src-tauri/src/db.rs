@@ -1082,6 +1082,21 @@ impl Db {
                 params![backup.to_string_lossy().to_string()],
             );
         }
+        if version_before == 8 {
+            // v9 合并同一分类内同一程序的多份历史副本（清空分类汇入「未分类」的重复项）。
+            let file_name = path
+                .file_name()
+                .map(|value| value.to_string_lossy().to_string())
+                .unwrap_or_else(|| "library.db".to_string());
+            let backup = path.with_file_name(format!(
+                "{file_name}.backup-v9-{}.db",
+                crate::now_millis()
+            ));
+            let _ = conn.execute(
+                "VACUUM INTO ?1",
+                params![backup.to_string_lossy().to_string()],
+            );
+        }
         Self::migrate(&conn)?;
         // 图标补齐失败不应阻塞启动；下次打开会再次尝试。
         let _ = backfill_category_icons(&conn);
@@ -1317,7 +1332,9 @@ impl Db {
             }
         }
 
-        if version < 5 {
+        if version < 9 {
+            // v5：旧库按同分类去重并统一共享备注；v9：清空分类可能把多个分类里
+            // 同一程序的历史副本汇到「未分类」，这里统一收敛为一条。
             normalize_duplicate_items(conn)?;
         }
         if version < 6 {
@@ -1370,7 +1387,7 @@ impl Db {
                 [],
             );
         }
-        conn.pragma_update(None, "user_version", 8)?;
+        conn.pragma_update(None, "user_version", 9)?;
         Ok(())
     }
 
@@ -1867,17 +1884,23 @@ impl Db {
                 )
                 .map_err(map_err)?;
         }
-        let mut moved_items = 0usize;
+        let mut moved_keys = HashSet::<String>::new();
         let mut moved_sources = 0usize;
         for id in &ids {
-            let item_count: i64 = transaction
-                .query_row(
-                    "SELECT COUNT(*) FROM items WHERE category_id = ?1",
-                    params![id],
-                    |row| row.get(0),
-                )
-                .map_err(map_err)?;
-            moved_items += item_count.max(0) as usize;
+            {
+                let mut stmt = transaction
+                    .prepare("SELECT item_type, target FROM items WHERE category_id = ?1")
+                    .map_err(map_err)?;
+                let rows = stmt
+                    .query_map(params![id], |row| {
+                        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+                    })
+                    .map_err(map_err)?;
+                for row in rows {
+                    let (item_type, target) = row.map_err(map_err)?;
+                    moved_keys.insert(item_dedupe_key_parts(item_type, &target));
+                }
+            }
             transaction
                 .execute(
                     "UPDATE items
@@ -1907,10 +1930,13 @@ impl Db {
                 .execute("DELETE FROM categories WHERE id = ?1", params![id])
                 .map_err(map_err)?;
         }
+        // 同一个程序可能曾分别放进多个普通分类；汇到「未分类」后只保留一条，
+        // 并合并收藏/启动次数/最近打开时间等字段，避免未分类列表成倍出现重复项。
+        normalize_duplicate_items(&transaction).map_err(map_err)?;
         transaction.commit().map_err(map_err)?;
         Ok(crate::models::CategoryClearResult {
             categories: ids.len(),
-            items: moved_items,
+            items: moved_keys.len(),
             sources: moved_sources,
         })
     }
@@ -5652,5 +5678,144 @@ mod tests {
 
         drop(db);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn clear_normal_categories_dedupes_same_program_across_categories() {
+        let path = std::env::temp_dir().join(format!(
+            "launchdeck-clear-dedupe-test-{}.db",
+            crate::now_millis()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let db = Db::open(&path).expect("open db");
+        let uncategorized = db
+            .list_categories()
+            .expect("categories")
+            .into_iter()
+            .find(|category| category.name == "未分类")
+            .expect("uncategorized")
+            .id;
+        let first = db
+            .create_category(CategoryInput {
+                name: "分类甲".to_string(),
+                category_type: Some(CATEGORY_NORMAL),
+                ..Default::default()
+            })
+            .expect("first category");
+        let second = db
+            .create_category(CategoryInput {
+                name: "分类乙".to_string(),
+                category_type: Some(CATEGORY_NORMAL),
+                ..Default::default()
+            })
+            .expect("second category");
+        let first_item = db
+            .add_item(ItemInput {
+                category_id: first.id,
+                item_type: Some(ITEM_FILE),
+                name: "重复程序".to_string(),
+                target: "C:\\Tools\\dup-test.exe".to_string(),
+                ..Default::default()
+            })
+            .expect("first item");
+        let second_item = db
+            .add_item(ItemInput {
+                category_id: second.id,
+                item_type: Some(ITEM_FILE),
+                name: "重复程序".to_string(),
+                target: "C:\\Tools\\dup-test.exe".to_string(),
+                ..Default::default()
+            })
+            .expect("second item");
+        db.toggle_favorite(second_item.id).expect("favorite");
+        db.record_launch(second_item.id).expect("launch");
+
+        let result = db.clear_normal_categories().expect("clear");
+        assert_eq!(result.items, 1, "同一程序只应计入一次");
+
+        let remaining = db
+            .list_items(ItemFilter {
+                category_id: Some(uncategorized),
+                ..Default::default()
+            })
+            .expect("unclassified items")
+            .into_iter()
+            .filter(|item| item.target.eq_ignore_ascii_case("C:\\Tools\\dup-test.exe"))
+            .collect::<Vec<_>>();
+        assert_eq!(remaining.len(), 1, "未分类里同一程序只保留一条");
+        assert!(remaining[0].favorite, "收藏状态应合并保留");
+        assert_eq!(remaining[0].open_count, 1, "启动次数应合并保留");
+        assert!(db.get_item(first_item.id).is_err() || db.get_item(second_item.id).is_err());
+
+        drop(db);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn migration_v9_dedupes_duplicates_in_same_category() {
+        let path = std::env::temp_dir().join(format!(
+            "launchdeck-migration-v9-test-{}.db",
+            crate::now_millis()
+        ));
+        let file_name = path
+            .file_name()
+            .map(|value| value.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let _ = std::fs::remove_file(&path);
+        let db = Db::open(&path).expect("open db");
+        let category = db
+            .create_category(CategoryInput {
+                name: "重复分类".to_string(),
+                category_type: Some(CATEGORY_NORMAL),
+                ..Default::default()
+            })
+            .expect("category");
+        let item = db
+            .add_item(ItemInput {
+                category_id: category.id,
+                item_type: Some(ITEM_FILE),
+                name: "重复程序".to_string(),
+                target: "C:\\Tools\\v9-dup.exe".to_string(),
+                ..Default::default()
+            })
+            .expect("item");
+        let category_id = category.id;
+        drop(db);
+
+        // 模拟 v8 库：同一分类内已有两份同目标记录。
+        {
+            let conn = rusqlite::Connection::open(&path).expect("raw open");
+            conn.execute(
+                "INSERT INTO items
+                    (category_id, source_id, item_type, name, target, open_count, created_at)
+                 VALUES (?1, NULL, ?2, '重复程序', 'C:\\Tools\\v9-dup.exe', 2, 99)",
+                params![category_id, ITEM_FILE],
+            )
+            .expect("insert duplicate");
+            conn.pragma_update(None, "user_version", 8)
+                .expect("set version");
+        }
+
+        let db = Db::open(&path).expect("reopen db");
+        let items = db
+            .list_items(ItemFilter {
+                category_id: Some(category_id),
+                ..Default::default()
+            })
+            .expect("items");
+        assert_eq!(items.len(), 1, "v9 迁移应合并同分类重复记录");
+        assert_eq!(items[0].open_count, 2, "迁移合并应保留较大启动次数");
+        assert!(db.get_item(item.id).is_err(), "多余的旧记录应被合并删除");
+        drop(db);
+
+        let _ = std::fs::remove_file(&path);
+        if let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if name.starts_with(&file_name) {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
     }
 }
