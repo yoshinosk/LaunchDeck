@@ -508,7 +508,7 @@ onBeforeUnmount(() => {
   height: 100vh;
   padding: 0 10px 6px;
   border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 16px;
+  border-radius: var(--window-radius);
   background:
     radial-gradient(520px 220px at 50% -40%, rgba(255, 255, 255, 0.07), transparent 72%),
     rgba(32, 32, 36, 0.52);

@@ -11,6 +11,8 @@ mod scanner;
 mod state;
 mod watcher;
 #[cfg(windows)]
+mod window_chrome;
+#[cfg(windows)]
 mod window_menu;
 
 pub use state::AppState;
@@ -453,6 +455,14 @@ pub fn run() {
             // 会把「录制快捷键」直接打断，先把这个菜单入口关掉。
             #[cfg(windows)]
             window_menu::install_alt_space_guard(app.handle());
+
+            // 透明 + acrylic 的窗口由 DWM 裁圆角和描边，和 CSS 圆角对齐，避免圆角外多出一层。
+            #[cfg(windows)]
+            for label in ["main", "quick"] {
+                if let Some(window) = app.get_webview_window(label) {
+                    window_chrome::apply_window_chrome(&window);
+                }
+            }
 
             let autostart_launch = launched_from_autostart();
 

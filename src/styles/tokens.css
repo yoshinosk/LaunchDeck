@@ -21,6 +21,8 @@
   --sidebar-glass: rgba(255, 255, 255, 0.045);
   --titlebar-glass: rgba(255, 255, 255, 0.015);
   --window-border: rgba(255, 255, 255, 0.14);
+  /* 窗口外沿圆角：必须与 DWM 的窗口圆角（Windows 11 默认 8px）一致，否则毛玻璃背景会从圆角外露出来 */
+  --window-radius: 8px;
   --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;

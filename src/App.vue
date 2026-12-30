@@ -528,7 +528,7 @@ onBeforeUnmount(() => {
   height: 100vh;
   overflow: hidden;
   border: 1px solid var(--window-border);
-  border-radius: 12px;
+  border-radius: var(--window-radius);
   background:
     radial-gradient(900px 520px at 12% -12%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 62%),
     var(--window-glass);
